@@ -1,0 +1,51 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: master
+    tags: ["v*"]
+permissions:
+  contents: write
+env:
+  # Keep in step with HUGO_VERSION in the Makefile.
+  HUGO_VERSION: 0.85.0
+  # sha256 of hugo_${HUGO_VERSION}_Linux-64bit.tar.gz, from the release's checksums file.
+  HUGO_SHA256: e32e09271cb18d8c4bcf06539f6eadc34d0b8b68fcc0268a4aedff470a16935a
+  # The Nu Html Checker publishes only a rolling "latest", so pin its digest.
+  VNU_IMAGE: ghcr.io/validator/validator@sha256:2dd4135ca29ec0ebf40d8cc34041214f43a516396384283ea92c98e67a3cd5e2
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Install Hugo
+        run: |
+          f="hugo_${HUGO_VERSION}_Linux-64bit.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$f" "https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}/$f"
+          echo "$HUGO_SHA256  $RUNNER_TEMP/$f" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/hugo"
+          tar -xzf "$RUNNER_TEMP/$f" -C "$RUNNER_TEMP/hugo" hugo
+          echo "$RUNNER_TEMP/hugo" >> "$GITHUB_PATH"
+      - name: Build and package
+        run: make package
+      - name: Validate HTML
+        run: |
+          docker run --rm -v "$PWD/public:/public:ro" \
+            --entrypoint java "$VNU_IMAGE" \
+            -jar /vnu.jar --errors-only --skip-non-html /public
+      - name: Upload the build
+        uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: dist/
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist/site.tar.gz \
+            dist/site.tar.gz.sha256 \
+            -R "$GITHUB_REPOSITORY" \
+            --title "$GITHUB_REF_NAME" --notes "Static files for len.to, $GITHUB_REF_NAME."
