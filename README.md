@@ -10,22 +10,16 @@ My personal photo blog.
 
 ### Quickstart
 
-Run the latest Docker image on http://localhost:8080
-
-```
-make run
-```
-
-Build the Docker image
-
-```
-make build
-```
-
-Run the live-reload server on http://localhost:1313
+Run the live-reload server on http://localhost:1313 (`hugo server`, with [Hugo](https://gohugo.io/) 0.85.0)
 
 ```
 make dev
+```
+
+Build the site and package it as `dist/site.tar.gz`, as each release does
+
+```
+make package
 ```
 
 ### License
